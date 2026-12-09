@@ -1,0 +1,63 @@
+diff --git a/libfprint/drivers/goodixtls/goodix.c b/libfprint/drivers/goodixtls/goodix.c
+index 21cb30a..75d0dfa 100644
+--- a/libfprint/drivers/goodixtls/goodix.c
++++ b/libfprint/drivers/goodixtls/goodix.c
+@@ -742,6 +742,22 @@ goodix_send_set_powerdown_scan_frequency(FpDevice *dev, guint16 powerdown_scan_f
+                        goodix_make_cb_info (G_CALLBACK (callback), user_data));
+ }
+ 
++void
++goodix_send_set_powerdown_scan_frequency_ack_only(FpDevice *dev,
++                                                  guint16 powerdown_scan_frequency,
++                                                  GoodixNoneCallback callback,
++                                                  gpointer user_data)
++{
++  GoodixSetPowerdownScanFrequency payload
++      = { .powerdown_scan_frequency = GUINT16_TO_LE(powerdown_scan_frequency) };
++
++  goodix_send_protocol(dev, GOODIX_CMD_SET_POWERDOWN_SCAN_FREQUENCY,
++                       (guint8 *)&payload, sizeof(payload), NULL, TRUE,
++                       GOODIX_TIMEOUT, FALSE,
++                       callback ? goodix_receive_none : NULL,
++                       goodix_make_cb_info (G_CALLBACK (callback), user_data));
++}
++
+ void
+ goodix_send_enable_chip(FpDevice *dev, gboolean enable, GoodixNoneCallback callback,
+                         gpointer user_data)
+diff --git a/libfprint/drivers/goodixtls/goodix.h b/libfprint/drivers/goodixtls/goodix.h
+index c80d162..c83a2dc 100644
+--- a/libfprint/drivers/goodixtls/goodix.h
++++ b/libfprint/drivers/goodixtls/goodix.h
+@@ -135,6 +135,12 @@ goodix_send_set_powerdown_scan_frequency(FpDevice *dev, guint16 powerdown_scan_f
+                                          GoodixSuccessCallback callback,
+                                          gpointer user_data);
+ 
++void
++goodix_send_set_powerdown_scan_frequency_ack_only(FpDevice *dev,
++                                                  guint16 powerdown_scan_frequency,
++                                                  GoodixNoneCallback callback,
++                                                  gpointer user_data);
++
+ /* Enable or disable the sensor chip. */
+ void
+ goodix_send_enable_chip(FpDevice *dev, gboolean enable, GoodixNoneCallback callback,
+diff --git a/libfprint/drivers/goodixtls/goodix511.c b/libfprint/drivers/goodixtls/goodix511.c
+index 1bb0246..28e52c7 100644
+--- a/libfprint/drivers/goodixtls/goodix511.c
++++ b/libfprint/drivers/goodixtls/goodix511.c
+@@ -188,8 +188,12 @@ activate_run_state(FpiSsm *ssm, FpDevice *dev)
+       break;
+ 
+     case ACTIVATE_SET_POWERDOWN_SCAN_FREQUENCY:
+-      goodix_send_set_powerdown_scan_frequency(
+-          dev, 100, goodixtls5xx_check_powerdown_scan_freq, ssm);
++      if (g_usb_device_get_pid(fpi_device_get_usb_device(dev)) == 0x5120)
++        goodix_send_set_powerdown_scan_frequency_ack_only(
++            dev, 100, goodixtls5xx_check_none, ssm);
++      else
++        goodix_send_set_powerdown_scan_frequency(
++            dev, 100, goodixtls5xx_check_powerdown_scan_freq, ssm);
+       break;
+     }
+ }

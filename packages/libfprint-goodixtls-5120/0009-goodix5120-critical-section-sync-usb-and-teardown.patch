@@ -1,0 +1,151 @@
+diff --git a/libfprint/drivers/goodixtls/goodix.c b/libfprint/drivers/goodixtls/goodix.c
+index 2f0fe70..18e081c 100644
+--- a/libfprint/drivers/goodixtls/goodix.c
++++ b/libfprint/drivers/goodixtls/goodix.c
+@@ -51,6 +51,7 @@ typedef struct
+   GSource *tls_deadline;
+   gboolean tls_confirming;
+   gboolean tls_exit_pending;
++  gboolean tls_exit_active;
+   guint tls_exit_tries;
+   gboolean tls_closing;
+   gboolean usb_claimed;
+@@ -526,9 +527,13 @@ goodix_send_data(FpDevice *dev, guint8 *data, guint32 length, GDestroyNotify fre
+ {
+   FpiDeviceGoodixTls *self = FPI_DEVICE_GOODIXTLS(dev);
+   FpiDeviceGoodixTlsPrivate *priv = fpi_device_goodixtls_get_instance_private(self);
++  gboolean critical = fpi_device_get_current_action(dev) != FPI_DEVICE_ACTION_NONE;
+ 
+   fp_dbg("goodix_send_data: sending %u bytes on ep 0x%02x", length, priv->ep_out);
+ 
++  if (critical)
++    fpi_device_critical_enter(dev);
++
+   for (guint32 i = 0; i < length; i += GOODIX_EP_OUT_MAX_BUF_SIZE)
+     {
+       FpiUsbTransfer *transfer = fpi_usb_transfer_new(dev);
+@@ -539,6 +544,8 @@ goodix_send_data(FpDevice *dev, guint8 *data, guint32 length, GDestroyNotify fre
+ 
+       if (!fpi_usb_transfer_submit_sync(transfer, GOODIX_TIMEOUT, error))
+         {
++          if (critical)
++            fpi_device_critical_leave(dev);
+           if (free_func)
+             free_func(data);
+           fpi_usb_transfer_unref(transfer);
+@@ -547,6 +554,9 @@ goodix_send_data(FpDevice *dev, guint8 *data, guint32 length, GDestroyNotify fre
+       fpi_usb_transfer_unref(transfer);
+     }
+ 
++  if (critical)
++    fpi_device_critical_leave(dev);
++
+   if (free_func)
+     free_func(data);
+   return TRUE;
+@@ -1023,6 +1033,7 @@ goodix_dev_init(FpDevice *dev, GError **error)
+   priv->length = 0;
+   priv->tls_closing = FALSE;
+   priv->tls_exit_pending = FALSE;
++  priv->tls_exit_active = FALSE;
+   priv->tls_exit_tries = 0;
+   priv->usb_claimed = FALSE;
+   priv->transfer_cancel_tkn = g_cancellable_new();
+@@ -1076,7 +1087,9 @@ goodix_tls_exit (FpDevice *dev, GError **error)
+ {
+   FpiDeviceGoodixTlsPrivate *priv =
+     fpi_device_goodixtls_get_instance_private (FPI_DEVICE_GOODIXTLS (dev));
+-  if (!priv->tls_exit_pending)
++  gboolean ok;
++
++  if (!priv->tls_exit_pending || priv->tls_exit_active)
+     return TRUE;
+   if (priv->tls_exit_tries >= 2)
+     {
+@@ -1084,11 +1097,13 @@ goodix_tls_exit (FpDevice *dev, GError **error)
+                            "Goodix TLS recovery writes exhausted");
+       return FALSE;
+     }
++  priv->tls_exit_active = TRUE;
+   priv->tls_exit_tries++;
+-  if (!goodix_tls_recover_device (dev, error))
+-    return FALSE;
+-  priv->tls_exit_pending = FALSE;
+-  return TRUE;
++  ok = goodix_tls_recover_device (dev, error);
++  priv->tls_exit_active = FALSE;
++  if (ok)
++    priv->tls_exit_pending = FALSE;
++  return ok;
+ }
+ 
+ gboolean
+diff --git a/libfprint/drivers/goodixtls/goodix5xx.c b/libfprint/drivers/goodixtls/goodix5xx.c
+index 73f9061..3b1459b 100644
+--- a/libfprint/drivers/goodixtls/goodix5xx.c
++++ b/libfprint/drivers/goodixtls/goodix5xx.c
+@@ -47,6 +47,7 @@ typedef struct
+   FpiSsm          *active_ssm;
+   gboolean         sigfm_task_inflight;
+   gboolean         operation_cancelled;
++  gboolean         deactivating;
+ } FpiDeviceGoodixTls5xxPrivate;
+ 
+ G_DEFINE_ABSTRACT_TYPE_WITH_PRIVATE(FpiDeviceGoodixTls5xx, fpi_device_goodixtls5xx,
+@@ -1225,6 +1226,7 @@ enroll_run_state (FpiSsm *ssm, FpDevice *dev)
+       }
+ 
+     case ENROLL_DEACTIVATE:
++      priv->deactivating = TRUE;
+       deactivate_device (dev);
+       fpi_ssm_next_state (ssm);
+       break;
+@@ -1281,6 +1283,7 @@ dev_enroll (FpDevice *dev)
+ 
+   priv->enroll_stage = 0;
+   priv->operation_cancelled = FALSE;
++  priv->deactivating = FALSE;
+   priv->sigfm_task_inflight = FALSE;
+   priv->last_scan = FALSE;
+   priv->enroll_data =
+@@ -1429,6 +1432,7 @@ verify_run_state (FpiSsm *ssm, FpDevice *dev)
+       }
+ 
+     case VERIFY_DEACTIVATE:
++      priv->deactivating = TRUE;
+       deactivate_device (dev);
+       fpi_ssm_next_state (ssm);
+       break;
+@@ -1475,6 +1479,7 @@ dev_verify_identify (FpDevice *dev)
+ 
+   priv->last_scan = FALSE;
+   priv->operation_cancelled = FALSE;
++  priv->deactivating = FALSE;
+   priv->sigfm_task_inflight = FALSE;
+ 
+   priv->task_ssm = fpi_ssm_new (dev, verify_run_state,
+@@ -1489,7 +1494,7 @@ dev_cancel (FpDevice *dev)
+     fpi_device_goodixtls5xx_get_instance_private (FPI_DEVICE_GOODIXTLS5XX (dev));
+   GError *error = NULL;
+ 
+-  if (!priv->task_ssm || priv->operation_cancelled)
++  if (!priv->task_ssm || priv->operation_cancelled || priv->deactivating)
+     return;
+   priv->operation_cancelled = TRUE;
+   if (goodix_tls_cancel_attempt (dev))
+@@ -1544,6 +1549,7 @@ fpi_device_goodixtls5xx_init(FpiDeviceGoodixTls5xx *self)
+   priv->active_ssm = NULL;
+   priv->sigfm_task_inflight = FALSE;
+   priv->operation_cancelled = FALSE;
++  priv->deactivating = FALSE;
+ }
+ 
+ void
+@@ -1553,6 +1559,7 @@ goodixtls5xx_cleanup(FpiDeviceGoodixTls5xx *dev)
+   g_free(priv->calibration_img);
+   priv->calibration_img = NULL;
+   priv->calibration_pixels = 0;
++  priv->deactivating = FALSE;
+   g_clear_pointer(&priv->last_sigfm_info, sigfm_free_info);
+   g_clear_object(&priv->last_image);
+   g_clear_pointer(&priv->enroll_data, g_ptr_array_unref);

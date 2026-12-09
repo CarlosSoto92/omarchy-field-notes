@@ -18,6 +18,7 @@ verify() {
   node --input-type=module <<'NODE'
 import { execFileSync, spawnSync } from "node:child_process";
 import { lstatSync, readFileSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
 
 const gitOutput = (...args) => execFileSync("git", args, {
   encoding: "utf8",
@@ -38,12 +39,24 @@ try {
   const baseline = "refs/tags/" + baseline_tag;
   const hasBaseline = gitStatus("show-ref", "--verify", "--quiet", baseline) === 0;
   const reference = hasBaseline ? baseline : "HEAD";
+  const { components: baselineComponents, ...baselineSettings } =
+    JSON.parse(gitOutput("show", reference + ":spec.manifest.json"));
+  // Preserve the baseline contract while allowing phases to append checks.
+  for (const content of [readFileSync("spec.manifest.json", "utf8"),
+                         gitOutput("show", ":spec.manifest.json")]) {
+    const { components: checks, ...settings } = JSON.parse(content);
+    if (!isDeepStrictEqual(baselineSettings, settings) || !Array.isArray(checks) ||
+        !isDeepStrictEqual(baselineComponents, checks.slice(0, baselineComponents.length))) {
+      throw new Error("The manifest must retain its baseline settings and checks.");
+    }
+  }
   for (const path of immutable_paths) {
     if (typeof path !== "string" || !path ||
         path.split("/").some((part) => !part || part === "." || part === "..") ||
         !lstatSync(path, { throwIfNoEntry: false })?.isFile()) {
       throw new Error("Each immutable path must be a regular repository file.");
     }
+    if (path === "spec.manifest.json") continue;
     if (!hasBaseline && gitStatus("cat-file", "-e", reference + ":" + path) !== 0) continue;
     if (gitStatus("diff", "--quiet", reference, "--", path) !== 0 ||
         gitStatus("diff", "--cached", "--quiet", reference, "--", path) !== 0) {

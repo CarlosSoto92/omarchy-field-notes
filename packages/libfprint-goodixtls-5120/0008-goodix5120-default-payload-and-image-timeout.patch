@@ -1,0 +1,55 @@
+diff --git a/libfprint/drivers/goodixtls/goodix.c b/libfprint/drivers/goodixtls/goodix.c
+index 050af17..2f0fe70 100644
+--- a/libfprint/drivers/goodixtls/goodix.c
++++ b/libfprint/drivers/goodixtls/goodix.c
+@@ -662,10 +662,10 @@ goodix_send_nop(FpDevice *dev, GoodixNoneCallback callback, gpointer user_data)
+ static void
+ goodix_send_mcu_get_image(FpDevice *dev, GoodixImageCallback callback, gpointer user_data)
+ {
+-  GoodixDefault payload = { .unused_flags = 0x01 };
++  GoodixDefault payload = { .unused_flags = 0x01, .reserved = 0x00 };
+ 
+   goodix_send_protocol(dev, GOODIX_CMD_MCU_GET_IMAGE, (guint8 *)&payload,
+-                       sizeof(payload), NULL, TRUE, GOODIX_TIMEOUT, TRUE,
++                       sizeof(payload), NULL, TRUE, GOODIX_IMAGE_TIMEOUT, TRUE,
+                        callback ? goodix_receive_default : NULL,
+                        goodix_make_cb_info (G_CALLBACK (callback), user_data));
+ }
+@@ -725,7 +725,7 @@ goodix_send_mcu_switch_to_fdt_mode(FpDevice *dev, const guint8 *mode, guint16 le
+ void
+ goodix_send_nav_0(FpDevice *dev, GoodixDefaultCallback callback, gpointer user_data)
+ {
+-  GoodixDefault payload = { .unused_flags = 0x01 };
++  GoodixDefault payload = { .unused_flags = 0x01, .reserved = 0x00 };
+ 
+   goodix_send_protocol(dev, GOODIX_CMD_NAV_0, (guint8 *)&payload, sizeof(payload),
+                        NULL, TRUE, GOODIX_TIMEOUT, TRUE,
+diff --git a/libfprint/drivers/goodixtls/goodix.h b/libfprint/drivers/goodixtls/goodix.h
+index 62f9bf4..2001e45 100644
+--- a/libfprint/drivers/goodixtls/goodix.h
++++ b/libfprint/drivers/goodixtls/goodix.h
+@@ -27,6 +27,9 @@
+ /* 1 second USB timeout */
+ #define GOODIX_TIMEOUT (1000)
+ 
++/* Image command replies can take longer than ordinary command replies. */
++#define GOODIX_IMAGE_TIMEOUT (3000)
++
+ /* Whole TLS handshake guard; the sensor MCU computes (EC)DHE on its own. */
+ #define GOODIX_TLS_HANDSHAKE_TIMEOUT (5000)
+ 
+diff --git a/libfprint/drivers/goodixtls/goodix_proto.h b/libfprint/drivers/goodixtls/goodix_proto.h
+index 48648e8..a9a43b5 100644
+--- a/libfprint/drivers/goodixtls/goodix_proto.h
++++ b/libfprint/drivers/goodixtls/goodix_proto.h
+@@ -132,8 +132,9 @@ typedef struct __attribute__((__packed__)) _GoodixPresetPsk
+ typedef struct __attribute__((__packed__)) _GoodixDefault
+ {
+   guint8 unused_flags;
+-  guint8 : 8;
++  guint8 reserved;
+ } GoodixDefault;
++G_STATIC_ASSERT (sizeof (GoodixDefault) == 2);
+ 
+ typedef struct __attribute__((__packed__)) _GoodixNone
+ {
