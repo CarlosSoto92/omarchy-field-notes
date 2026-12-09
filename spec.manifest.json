@@ -1,0 +1,34 @@
+{
+  "project": "omarchy-field-notes",
+  "version": "1.0.0",
+  "baseline_tag": "v1.0.0-baseline",
+  "immutable_paths": [
+    "AGENTS.md",
+    "PREFLIGHT.md",
+    "spec.manifest.json",
+    "LICENSE",
+    "specs/OFN-001-bootstrap-funnel/spec.md"
+  ],
+  "components": [
+    {
+      "name": "hygiene-gate",
+      "validate_command": "node scripts/check-hygiene.ts && node --test scripts/check-hygiene.test.ts"
+    },
+    {
+      "name": "sdd-governance",
+      "validate_command": "bash -n manage.sh && test -x manage.sh && test -s .gitignore && test -s docs/BACKLOG.md"
+    },
+    {
+      "name": "github-templates",
+      "validate_command": "test -s .github/ISSUE_TEMPLATE/experiment.yml && test -s .github/ISSUE_TEMPLATE/config.yml && test -s .github/pull_request_template.md"
+    },
+    {
+      "name": "bilingual-docs",
+      "validate_command": "grep -Fq '](README.es.md)' README.md && grep -Fq '](README.md)' README.es.md"
+    },
+    {
+      "name": "skeleton-packages",
+      "validate_command": "grep -Fq '](README.es.md)' hardware/huawei-matebook-d16-hvy-wxx9/README.md && grep -Fq '](README.md)' hardware/huawei-matebook-d16-hvy-wxx9/README.es.md && test -s packages/libfprint-goodixtls-5120/README.md"
+    }
+  ]
+}

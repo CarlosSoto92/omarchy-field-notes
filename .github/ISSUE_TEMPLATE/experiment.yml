@@ -1,0 +1,37 @@
+name: Hardware experiment / Experimento de hardware
+description: Report a reproducible Omarchy test or compatibility result. Comparte una prueba reproducible de Omarchy.
+title: "[Experiment] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in English or Spanish. Redact local paths, private IPs, internal names and credentials before posting.
+        Escribe en inglés o español. Elimina rutas locales, IP privadas, nombres internos y credenciales antes de publicar.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Hardware and environment / Hardware y entorno
+      description: Give the exact model, relevant device IDs, Omarchy and kernel versions, package revisions, and number of machines tested. Indica esos datos y cuántos equipos probaste.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce / Pasos para reproducir
+      description: List prerequisites, commands and configuration changes in order. Enumera los requisitos, comandos y cambios en orden.
+    validations:
+      required: true
+  - type: textarea
+    id: results
+    attributes:
+      label: Expected and observed results / Resultados esperados y observados
+      description: State what you verified and which tests remain pending. Indica qué verificaste y qué pruebas quedan pendientes.
+    validations:
+      required: true
+  - type: textarea
+    id: rollback
+    attributes:
+      label: Rollback / Reversión
+      description: Explain how to undo the changes and whether you tested the rollback. Explica cómo revertir los cambios y si probaste la reversión.
+    validations:
+      required: true
