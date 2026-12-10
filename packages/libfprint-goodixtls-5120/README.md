@@ -14,9 +14,11 @@ Use Arch Linux or Omarchy on x86_64, with `base-devel`, the package directory an
 
 The recipe sets `options=(!debug)` to prevent a debug-symbol file collision with `libfprint-git-debug`.
 
-Run both commands from this directory as your regular user.
+Run both commands from this directory as your regular user (usable directly from GitHub while AUR new-account registrations are paused):
 
 ```bash
+git clone --depth 1 https://github.com/CarlosSoto92/omarchy-field-notes.git
+cd omarchy-field-notes/packages/libfprint-goodixtls-5120
 makepkg --verifysource
 makepkg -si
 ```
@@ -34,7 +36,7 @@ fprintd-verify "$USER"
 
 If you have no enrolled finger, run `fprintd-enroll "$USER"` before verification. A successful match reports `verify-match`.
 
-Historical testing covered one Huawei MateBook D 16 (`HVY-WXX9`) using release `-6` and patches `0001`–`0007`. Hardware verification of release `-10` and of the experimental IHat3 port is pending. [Device evidence and test scope](../../hardware/huawei-matebook-d16-hvy-wxx9/goodix-27c6-5120.md)
+Historical testing covered one Huawei MateBook D 16 (`HVY-WXX9`) using release `-6` and patches `0001`–`0007`. Release `-10` (`libfprint-goodixtls-5120 2:1.94.9.r.goodixtls5120-10`, patches `0001`–`0010`) has also been built and verified on that same single `HVY-WXX9` unit (`fprintd-verify` returned `verify-match`, `sudo` PAM retry/match succeeded, and `options=(!debug)` avoided `-debug` symbol collision). Hardware verification of the experimental IHat3 port and physical rollback of `-10` remain pending. [Device evidence and test scope](../../hardware/huawei-matebook-d16-hvy-wxx9/goodix-27c6-5120.md)
 
 On Omarchy, restore `libfprint-git` with the Omarchy repository enabled.
 
@@ -68,9 +70,11 @@ Usa Arch Linux u Omarchy en x86_64 con `base-devel`, el directorio del paquete y
 
 La receta usa `options=(!debug)` para evitar una colisión de archivos de símbolos de depuración con `libfprint-git-debug`.
 
-Ejecuta ambos comandos desde este directorio con tu usuario habitual.
+Ejecuta estos comandos con tu usuario habitual (disponible directo desde GitHub mientras el registro de cuentas nuevas en AUR siga cerrado temporalmente):
 
 ```bash
+git clone --depth 1 https://github.com/CarlosSoto92/omarchy-field-notes.git
+cd omarchy-field-notes/packages/libfprint-goodixtls-5120
 makepkg --verifysource
 makepkg -si
 ```
@@ -88,7 +92,7 @@ fprintd-verify "$USER"
 
 Si no tienes una huella registrada, ejecuta `fprintd-enroll "$USER"` antes de verificar. Una coincidencia correcta reporta `verify-match`.
 
-La prueba histórica se hizo en un solo Huawei MateBook D 16 (`HVY-WXX9`) con la versión `-6` y los parches `0001`–`0007`. La verificación física de la versión `-10` y del port experimental a IHat3 sigue pendiente. [Evidencia del dispositivo y alcance de las pruebas](../../hardware/huawei-matebook-d16-hvy-wxx9/goodix-27c6-5120.es.md)
+La prueba histórica se hizo en un solo Huawei MateBook D 16 (`HVY-WXX9`) con la versión `-6` y los parches `0001`–`0007`. La versión `-10` (`libfprint-goodixtls-5120 2:1.94.9.r.goodixtls5120-10`, parches `0001`–`0010`) también quedó compilada y validada físicamente en esa misma única unidad `HVY-WXX9` (`fprintd-verify` devolvió `verify-match`, `sudo` PAM pasó con reintento/coincidencia y `options=(!debug)` evitó colisión de símbolos `-debug`). La verificación física del port experimental a IHat3 y la reversión física de `-10` siguen pendientes. [Evidencia del dispositivo y alcance de las pruebas](../../hardware/huawei-matebook-d16-hvy-wxx9/goodix-27c6-5120.es.md)
 
 En Omarchy, restaura `libfprint-git` con el repositorio de Omarchy habilitado.
 
