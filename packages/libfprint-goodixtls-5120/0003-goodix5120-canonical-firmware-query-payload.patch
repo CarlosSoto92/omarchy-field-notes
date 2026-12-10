@@ -1,0 +1,51 @@
+--- a/libfprint/drivers/goodixtls/goodix_proto.h
++++ b/libfprint/drivers/goodixtls/goodix_proto.h
+@@ -136,8 +136,9 @@
+ 
+ typedef struct __attribute__((__packed__)) _GoodixNone
+ {
+-  guint16 : 16;
++  guint8 reserved[2];
+ } GoodixNone;
++G_STATIC_ASSERT (sizeof (GoodixNone) == 2);
+ 
+ guint8
+ goodix_calc_checksum(guint8 *data, guint16 length);
+--- a/libfprint/drivers/goodixtls/goodix.c
++++ b/libfprint/drivers/goodixtls/goodix.c
+@@ -773,7 +773,7 @@
+ goodix_send_query_firmware_version(FpDevice *dev, GoodixFirmwareVersionCallback callback,
+                                    gpointer user_data)
+ {
+-  GoodixNone payload = {};
++  GoodixNone payload = { .reserved = { 0x00, 0x00 } };
+ 
+   goodix_send_protocol(dev, GOODIX_CMD_FIRMWARE_VERSION, (guint8 *)&payload,
+                        sizeof(payload), NULL, TRUE, GOODIX_TIMEOUT, TRUE,
+@@ -797,7 +797,7 @@
+ goodix_send_request_tls_connection(FpDevice *dev, GoodixDefaultCallback callback,
+                                    gpointer user_data)
+ {
+-  GoodixNone payload = {};
++  GoodixNone payload = { .reserved = { 0x00, 0x00 } };
+ 
+   goodix_send_protocol(dev, GOODIX_CMD_REQUEST_TLS_CONNECTION, (guint8 *)&payload,
+                        sizeof(payload), NULL, TRUE, 0, TRUE,
+@@ -809,7 +809,7 @@
+ goodix_send_tls_successfully_established(FpDevice *dev, GoodixNoneCallback callback,
+                                          gpointer user_data)
+ {
+-  GoodixNone payload = {};
++  GoodixNone payload = { .reserved = { 0x00, 0x00 } };
+ 
+   /* Known issue: the TLS-established command always times out after 10 ms.
+    * The sensor acknowledges the command via TLS but does not send a
+@@ -825,7 +825,7 @@
+ void
+ goodix_send_read_otp(FpDevice *dev, GoodixDefaultCallback callback, gpointer user_data)
+ {
+-  GoodixNone payload = {};
++  GoodixNone payload = { .reserved = { 0x00, 0x00 } };
+ 
+   goodix_send_protocol(dev, GOODIX_CMD_READ_OTP, (guint8 *)&payload, sizeof(payload),
+                        NULL, TRUE, GOODIX_TIMEOUT, TRUE,

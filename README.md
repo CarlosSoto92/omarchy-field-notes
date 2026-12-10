@@ -13,17 +13,17 @@ A public, bilingual hub for reproducible hardware experiments, AUR packaging and
 
 ## Hardware
 
-- [Huawei MateBook D16 (HVY-WXX9)](hardware/huawei-matebook-d16-hvy-wxx9/README.md) · Phase 1 notes pending.
+- [Huawei MateBook D 16 (HVY-WXX9)](hardware/huawei-matebook-d16-hvy-wxx9/README.md) · Goodix fingerprint and AMD audio notes.
 
 Use these notes at your own risk. A test on one machine applies only to that unit and its documented environment. Check your exact model and review the rollback steps before applying changes.
 
 ## AUR packages
 
-- [libfprint-goodixtls-5120](packages/libfprint-goodixtls-5120/README.md) · Phase 1A/1B packaging notes pending.
+- [libfprint-goodixtls-5120](packages/libfprint-goodixtls-5120/README.md) · Recipe, source verification, installation and rollback.
 
 ## Guides and RFCs
 
-This section will index English and Spanish guides and proposals for upstream Omarchy as they are published.
+- [Goodix Phase 1A specification](specs/OFN-002-goodix-27c6-5120-phase1a/spec.md#english)
 
 ## Contributing
 

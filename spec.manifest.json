@@ -29,6 +29,10 @@
     {
       "name": "skeleton-packages",
       "validate_command": "grep -Fq '](README.es.md)' hardware/huawei-matebook-d16-hvy-wxx9/README.md && grep -Fq '](README.md)' hardware/huawei-matebook-d16-hvy-wxx9/README.es.md && test -s packages/libfprint-goodixtls-5120/README.md"
+    },
+    {
+      "name": "goodix-phase1a",
+      "validate_command": "bash -n packages/libfprint-goodixtls-5120/PKGBUILD && node scripts/check-goodix-phase1a.ts"
     }
   ]
 }

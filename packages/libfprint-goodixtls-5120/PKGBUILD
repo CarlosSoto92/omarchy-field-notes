@@ -1,0 +1,92 @@
+# Maintainer: Carlos Soto <contacto@codigoquark.com>
+pkgname=libfprint-goodixtls-5120
+pkgver=1.94.9.r.goodixtls5120
+pkgrel=10
+epoch=2
+pkgdesc="Library for fingerprint readers with GoodixTLS and 27c6:5120 support"
+arch=(x86_64)
+url="https://github.com/buxel/libfprint"
+license=(LGPL-2.1-or-later)
+depends=(
+  gcc-libs
+  glib2
+  glibc
+  gnutls
+  libgudev
+  libgusb
+  openssl
+  pixman
+)
+makedepends=(
+  glib2-devel
+  git
+  meson
+  ninja
+  gobject-introspection
+)
+provides=("libfprint=1.94.9" "libfprint-2.so")
+conflicts=(libfprint libfprint-git)
+options=(!debug)
+source=(
+  "libfprint::git+https://github.com/buxel/libfprint.git#commit=8c3674092ed29bfc6bf0fcf73b24fd821393508c"
+  "0001-goodixtls511-add-support-for-27c6-5120-cdc-bulk.patch"
+  "0002-goodix5120-activation-and-firmware-guards.patch"
+  "0003-goodix5120-canonical-firmware-query-payload.patch"
+  "0004-goodix5120-scan-frequency-ack-completion.patch"
+  "0005-goodix5120-tls-cipher-priority-and-psk.patch"
+  "0006-goodix5120-tls-suite-0xae-and-session-teardown.patch"
+  "0007-goodix5120-wb-psk-and-0xc0-image-frame.patch"
+  "0008-goodix5120-default-payload-and-image-timeout.patch"
+  "0009-goodix5120-critical-section-sync-usb-and-teardown.patch"
+  "0010-goodix5120-sram-soft-reset-and-telemetry.patch"
+)
+sha256sums=(
+  'SKIP'
+  '828fe0ee44972a2242332ee052297825605084f32139283a3c3baa6b74ccb64b'
+  'bb0b0920f75883b896efb59ddccf15a3863cb75f2d883b84d25fe4f3e5dfc1de'
+  'aedf73e4bdab7d479b72ce9af175812894ead6a19a44fcef9c9d3a2bcc06baa4'
+  '76a4fedc4f430e79166d5250f17a886e351ac9243043a64a0cd5438126f9c3ce'
+  '195dcf2476421ffabd712fa427a24347c59757d804ee7bbe3a89a0c248ef1302'
+  '347223793141b658642a8f76f9fb0f3b5f94a2ca02e45cf1bcbad065efa49bc0'
+  '10907ca6c626de047c00b00231f697beab38738365a9e51800e96f428f703df1'
+  '132d7e475b9a7957016bd64f29102f04a4bc82e2183a385bae7fcdc8c57c7bc5'
+  '3210c1d40f00bc20fdbc2bcd8f1022288c63ed56255f16a36271ddf412ddcc4e'
+  '46ff2e524f1bcca39b57a5085fb0d53d79d1a6339663347e66ee141b04c3d1ba'
+)
+
+prepare() {
+  cd libfprint
+  git reset --hard HEAD
+  patch -Np1 -i "$srcdir/0001-goodixtls511-add-support-for-27c6-5120-cdc-bulk.patch"
+  patch -Np1 -i "$srcdir/0002-goodix5120-activation-and-firmware-guards.patch"
+  patch -Np1 -i "$srcdir/0003-goodix5120-canonical-firmware-query-payload.patch"
+  patch -Np1 -i "$srcdir/0004-goodix5120-scan-frequency-ack-completion.patch"
+  patch -Np1 -i "$srcdir/0005-goodix5120-tls-cipher-priority-and-psk.patch"
+  patch -Np1 -i "$srcdir/0006-goodix5120-tls-suite-0xae-and-session-teardown.patch"
+  patch -Np1 -i "$srcdir/0007-goodix5120-wb-psk-and-0xc0-image-frame.patch"
+  patch -Np1 -i "$srcdir/0008-goodix5120-default-payload-and-image-timeout.patch"
+  patch -Np1 -i "$srcdir/0009-goodix5120-critical-section-sync-usb-and-teardown.patch"
+  patch -Np1 -i "$srcdir/0010-goodix5120-sram-soft-reset-and-telemetry.patch"
+}
+
+build() {
+  local meson_options=(
+    --prefix=/usr
+    --sysconfdir=/etc
+    --localstatedir=/var
+    --buildtype=plain
+    -D b_pie=true
+    -D b_lto=false
+    -D drivers=all
+    -D goodixtls=enabled
+    -D installed-tests=false
+    -D doc=false
+    -D gtk-examples=false
+  )
+  meson setup libfprint build "${meson_options[@]}"
+  meson compile -C build
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir"
+}

@@ -1,13 +1,8 @@
-# Huawei MateBook D16 (HVY-WXX9)
+# Huawei MateBook D 16 (HVY-WXX9)
 
 [Español](README.es.md) · [Hardware index](../../README.md#hardware)
 
-## Phase 1
+- [Goodix 27c6:5120 fingerprint reader](goodix-27c6-5120.md) · USB descriptors, patch series, verification and rollback.
+- [AMD ACP Renoir and the internal microphone](amd-acp-renoir.md) · PCI identification and HDA microphone routing.
 
-Test results and setup instructions are pending. When adding a result, record the exact model variant, component IDs relevant to the test, Omarchy and kernel versions, and how many units were tested.
-
-## Reproduction and rollback
-
-Document the starting state, prerequisites, commands, expected and observed results, and how to reverse each change. Record whether the rollback was tested.
-
-Use these notes at your own risk. A result obtained on one machine applies only to that unit and its documented environment.
+The observations come from one unit. Check your exact model and the versions and pending tests in each guide before applying a change.

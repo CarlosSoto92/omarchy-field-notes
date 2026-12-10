@@ -1,0 +1,234 @@
+diff --git a/libfprint/drivers/goodixtls/goodix.c b/libfprint/drivers/goodixtls/goodix.c
+index 18e081c..30b5e36 100644
+--- a/libfprint/drivers/goodixtls/goodix.c
++++ b/libfprint/drivers/goodixtls/goodix.c
+@@ -842,9 +842,10 @@ void
+ goodix_send_reset(FpDevice *dev, gboolean reset_sensor, guint8 sleep_time,
+                   GoodixResetCallback callback, gpointer user_data)
+ {
+-  /* Only support reset sensor */
+-  GoodixReset payload = { .soft_reset_mcu = FALSE,
+-                          .reset_sensor = reset_sensor ? TRUE : FALSE,
++  /* Only support reset sensor on regular activation path */
++  GoodixReset payload = { .reset_sensor = reset_sensor ? TRUE : FALSE,
++                          .soft_reset_mcu = FALSE,
++                          .reserved = 0,
+                           .sleep_time = sleep_time };
+ 
+   goodix_send_protocol(dev, GOODIX_CMD_RESET, (guint8 *)&payload, sizeof(payload),
+@@ -853,6 +854,22 @@ goodix_send_reset(FpDevice *dev, gboolean reset_sensor, guint8 sleep_time,
+                        goodix_make_cb_info (G_CALLBACK (callback), user_data));
+ }
+ 
++void
++goodix_send_mcu_soft_reset(FpDevice *dev, guint8 sleep_time,
++                           GoodixNoneCallback callback, gpointer user_data)
++{
++  GoodixReset payload = { .reset_sensor = TRUE,
++                          .soft_reset_mcu = TRUE,
++                          .reserved = 0,
++                          .sleep_time = sleep_time };
++
++  /* MCU soft reset completes on ACK without waiting for a reset reply payload. */
++  goodix_send_protocol(dev, GOODIX_CMD_RESET, (guint8 *)&payload, sizeof(payload),
++                       NULL, TRUE, GOODIX_MCU_RESET_TIMEOUT, FALSE,
++                       callback ? goodix_receive_none : NULL,
++                       goodix_make_cb_info (G_CALLBACK (callback), user_data));
++}
++
+ void
+ goodix_send_query_firmware_version(FpDevice *dev, GoodixFirmwareVersionCallback callback,
+                                    gpointer user_data)
+diff --git a/libfprint/drivers/goodixtls/goodix.h b/libfprint/drivers/goodixtls/goodix.h
+index 2001e45..a3e3720 100644
+--- a/libfprint/drivers/goodixtls/goodix.h
++++ b/libfprint/drivers/goodixtls/goodix.h
+@@ -33,6 +33,9 @@
+ /* Whole TLS handshake guard; the sensor MCU computes (EC)DHE on its own. */
+ #define GOODIX_TLS_HANDSHAKE_TIMEOUT (5000)
+ 
++/* Short deadline for MCU software reset ACK before reboot settles. */
++#define GOODIX_MCU_RESET_TIMEOUT (150)
++
+ G_DECLARE_DERIVABLE_TYPE(FpiDeviceGoodixTls, fpi_device_goodixtls, FPI, DEVICE_GOODIXTLS,
+                          FpDevice)
+ 
+@@ -157,6 +160,11 @@ void
+ goodix_send_reset(FpDevice *dev, gboolean reset_sensor, guint8 sleep_time,
+                   GoodixResetCallback callback, gpointer user_data);
+ 
++/* Send a combined sensor + MCU software reset command (0xa2 soft_reset_mcu=1). */
++void
++goodix_send_mcu_soft_reset(FpDevice *dev, guint8 sleep_time,
++                           GoodixNoneCallback callback, gpointer user_data);
++
+ /* Query the firmware version (returns a NUL-terminated string). */
+ void
+ goodix_send_query_firmware_version(FpDevice *dev, GoodixFirmwareVersionCallback callback,
+diff --git a/libfprint/drivers/goodixtls/goodix5xx.c b/libfprint/drivers/goodixtls/goodix5xx.c
+index 3b1459b..6ac14fb 100644
+--- a/libfprint/drivers/goodixtls/goodix5xx.c
++++ b/libfprint/drivers/goodixtls/goodix5xx.c
+@@ -48,6 +48,7 @@ typedef struct
+   gboolean         sigfm_task_inflight;
+   gboolean         operation_cancelled;
+   gboolean         deactivating;
++  gboolean         calib_soft_reset_tried;
+ } FpiDeviceGoodixTls5xxPrivate;
+ 
+ G_DEFINE_ABSTRACT_TYPE_WITH_PRIVATE(FpiDeviceGoodixTls5xx, fpi_device_goodixtls5xx,
+@@ -119,17 +120,62 @@ send_switch_mode(FpDevice *dev, gpointer ssm,
+   mode_switch(dev, cfg.data, cfg.data_len, cfg.free_fn, goodixtls5xx_check_none_cmd, ssm);
+ }
+ static void
+-on_calibrate_scan(FpDevice *dev, guint8 *data, guint16 len, gpointer ssm, GError *err)
++on_calibrate_soft_reset_done(FpDevice *dev, gpointer ssm, GError *err)
+ {
+-  guint scan_width;
+-  gsize pixels;
+-  if (err)
++  FpiDeviceGoodixTls5xx *self = FPI_DEVICE_GOODIXTLS5XX(dev);
++  FpiDeviceGoodixTls5xxPrivate *priv = fpi_device_goodixtls5xx_get_instance_private(self);
++
++  if (priv->operation_cancelled || priv->deactivating)
++    {
++      if (!err)
++        err = g_error_new_literal(G_IO_ERROR, G_IO_ERROR_CANCELLED,
++                                  "Fingerprint operation cancelled");
++      fpi_ssm_mark_failed(ssm, err);
++      return;
++    }
++
++  if (err && !g_error_matches(err, G_IO_ERROR, G_IO_ERROR_TIMED_OUT))
+     {
+       fpi_ssm_mark_failed(ssm, err);
+       return;
+     }
++  g_clear_error(&err);
++
++  fpi_ssm_jump_to_state(ssm, CALIBRATION_STAGE_FDT_UP);
++}
++
++static void
++on_calibrate_scan(FpDevice *dev, guint8 *data, guint16 len, gpointer ssm, GError *err)
++{
++  guint scan_width;
++  gsize pixels;
+   FpiDeviceGoodixTls5xx *self = FPI_DEVICE_GOODIXTLS5XX(dev);
+   FpiDeviceGoodixTls5xxPrivate *priv = fpi_device_goodixtls5xx_get_instance_private(self);
++  if (err)
++    {
++      if (g_usb_device_get_pid(fpi_device_get_usb_device(dev)) == 0x5120 &&
++          g_error_matches(err, G_IO_ERROR, G_IO_ERROR_TIMED_OUT) &&
++          !priv->calib_soft_reset_tried &&
++          !priv->operation_cancelled &&
++          !priv->deactivating)
++        {
++          GError *rec_err = NULL;
++
++          priv->calib_soft_reset_tried = TRUE;
++          g_error_free(err);
++          fp_warn("Calibration 0x20 timed out on 0x5120; issuing one-shot MCU soft reset recovery (0xd4 + 0xa2)");
++          if (!goodix_tls_recover_device(dev, &rec_err))
++            {
++              fp_warn("Non-fatal 0xd4 drain error before MCU soft reset: %s",
++                      rec_err ? rec_err->message : "unknown");
++              g_clear_error(&rec_err);
++            }
++          goodix_send_mcu_soft_reset(dev, 20, on_calibrate_soft_reset_done, ssm);
++          return;
++        }
++      fpi_ssm_mark_failed(ssm, err);
++      return;
++    }
+   if (!goodixtls5xx_frame_geometry (dev, data, len, &scan_width, &pixels))
+     {
+       fpi_ssm_mark_failed (ssm, g_error_new_literal (G_IO_ERROR, G_IO_ERROR_INVALID_DATA,
+@@ -253,6 +299,18 @@ static const guint8 goodix_5120_psk_white_box[102] = {
+   0xe0, 0xe0, 0x53, 0x0e, 0xe9, 0xf4,
+ };
+ 
++static void
++goodixtls5xx_post_psk_mcu_reset_cb (FpDevice *dev, gpointer user_data, GError *error)
++{
++  if (error && !g_error_matches (error, G_IO_ERROR, G_IO_ERROR_TIMED_OUT))
++    {
++      fpi_ssm_mark_failed (user_data, error);
++      return;
++    }
++  g_clear_error (&error);
++  fpi_ssm_next_state (user_data);
++}
++
+ static void
+ goodixtls5xx_check_preset_psk_write (FpDevice *dev, gboolean success,
+                                       gpointer user_data, GError *error)
+@@ -269,6 +327,12 @@ goodixtls5xx_check_preset_psk_write (FpDevice *dev, gboolean success,
+                                                 "Failed to provision Goodix PSK"));
+       return;
+     }
++  if (g_usb_device_get_pid (fpi_device_get_usb_device (dev)) == 0x5120)
++    {
++      fp_dbg ("0xe0 PSK provisioned on 0x5120; issuing preventive MCU soft reset");
++      goodix_send_mcu_soft_reset (dev, 20, goodixtls5xx_post_psk_mcu_reset_cb, user_data);
++      return;
++    }
+   fpi_ssm_next_state (user_data);
+ }
+ 
+@@ -705,6 +769,15 @@ query_mcu_state_cb(FpDevice *dev, guchar *mcu_state, guint16 len, gpointer ssm,
+       fpi_ssm_mark_failed(ssm, error);
+       return;
+     }
++  if (g_usb_device_get_pid (fpi_device_get_usb_device (dev)) == 0x5120 &&
++      mcu_state && len > 0)
++    {
++      GString *hex = g_string_sized_new ((gsize)len * 3 + 1);
++      for (guint16 i = 0; i < len; i++)
++        g_string_append_printf (hex, "%s%02x", i ? " " : "", mcu_state[i]);
++      fp_dbg ("MCU state 0xae (%u B): %s", (guint)len, hex->str);
++      g_string_free (hex, TRUE);
++    }
+   fpi_ssm_next_state(ssm);
+ }
+ 
+@@ -1284,6 +1357,7 @@ dev_enroll (FpDevice *dev)
+   priv->enroll_stage = 0;
+   priv->operation_cancelled = FALSE;
+   priv->deactivating = FALSE;
++  priv->calib_soft_reset_tried = FALSE;
+   priv->sigfm_task_inflight = FALSE;
+   priv->last_scan = FALSE;
+   priv->enroll_data =
+@@ -1480,6 +1554,7 @@ dev_verify_identify (FpDevice *dev)
+   priv->last_scan = FALSE;
+   priv->operation_cancelled = FALSE;
+   priv->deactivating = FALSE;
++  priv->calib_soft_reset_tried = FALSE;
+   priv->sigfm_task_inflight = FALSE;
+ 
+   priv->task_ssm = fpi_ssm_new (dev, verify_run_state,
+@@ -1550,6 +1625,7 @@ fpi_device_goodixtls5xx_init(FpiDeviceGoodixTls5xx *self)
+   priv->sigfm_task_inflight = FALSE;
+   priv->operation_cancelled = FALSE;
+   priv->deactivating = FALSE;
++  priv->calib_soft_reset_tried = FALSE;
+ }
+ 
+ void
+diff --git a/libfprint/drivers/goodixtls/goodix_proto.h b/libfprint/drivers/goodixtls/goodix_proto.h
+index a9a43b5..d6d0bff 100644
+--- a/libfprint/drivers/goodixtls/goodix_proto.h
++++ b/libfprint/drivers/goodixtls/goodix_proto.h
+@@ -114,9 +114,10 @@ typedef struct __attribute__((__packed__)) _GoodixReset
+ {
+   guint8 reset_sensor : 1;
+   guint8 soft_reset_mcu : 1;
+-  guint8 : 6;
++  guint8 reserved : 6;
+   guint8 sleep_time;
+ } GoodixReset;
++G_STATIC_ASSERT (sizeof (GoodixReset) == 2);
+ 
+ typedef struct __attribute__((__packed__)) _GoodixQueryMcuState
+ {

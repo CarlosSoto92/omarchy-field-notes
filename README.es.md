@@ -13,17 +13,17 @@ Un espacio público bilingüe para experimentos reproducibles de hardware, empaq
 
 ## Hardware
 
-- [Huawei MateBook D16 (HVY-WXX9)](hardware/huawei-matebook-d16-hvy-wxx9/README.es.md) · Notas de la fase 1 pendientes.
+- [Huawei MateBook D 16 (HVY-WXX9)](hardware/huawei-matebook-d16-hvy-wxx9/README.es.md) · Notas del lector Goodix y del audio AMD.
 
 Usa estas notas bajo tu propio riesgo. Una prueba en un solo equipo se limita a esa unidad y al entorno documentado. Verifica tu modelo exacto y revisa los pasos de reversión antes de aplicar cambios.
 
 ## Paquetes AUR
 
-- [libfprint-goodixtls-5120](packages/libfprint-goodixtls-5120/README.md#español) · Notas de empaquetado de las fases 1A/1B pendientes.
+- [libfprint-goodixtls-5120](packages/libfprint-goodixtls-5120/README.md#español) · Receta, verificación de fuentes, instalación y reversión.
 
 ## Guías y RFC
 
-Esta sección enlazará las guías en inglés y español y las propuestas para el proyecto Omarchy a medida que se publiquen.
+- [Especificación de Goodix, fase 1A](specs/OFN-002-goodix-27c6-5120-phase1a/spec.md#español)
 
 ## Cómo contribuir
 

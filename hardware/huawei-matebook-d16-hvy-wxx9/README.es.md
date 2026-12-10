@@ -1,13 +1,8 @@
-# Huawei MateBook D16 (HVY-WXX9)
+# Huawei MateBook D 16 (HVY-WXX9)
 
 [English](README.md) · [Índice de hardware](../../README.es.md#hardware)
 
-## Fase 1
+- [Lector de huellas Goodix 27c6:5120](goodix-27c6-5120.es.md) · Descriptores USB, serie de parches, verificación y reversión.
+- [AMD ACP Renoir y el micrófono interno](amd-acp-renoir.es.md) · Identificación PCI y enrutamiento HDA del micrófono.
 
-Los resultados y las instrucciones de configuración están pendientes. Al añadir un resultado, registra la variante exacta del modelo, los identificadores de los componentes pertinentes, las versiones de Omarchy y del kernel y cuántos equipos se probaron.
-
-## Reproducción y reversión
-
-Documenta el estado inicial, los requisitos, los comandos, los resultados esperados y observados y cómo revertir cada cambio. Indica si se probó la reversión.
-
-Usa estas notas bajo tu propio riesgo. Un resultado obtenido en un solo equipo se limita a esa unidad y al entorno documentado.
+Las observaciones provienen de una sola unidad. Comprueba tu modelo exacto y consulta las versiones y pruebas pendientes de cada guía antes de aplicar un cambio.

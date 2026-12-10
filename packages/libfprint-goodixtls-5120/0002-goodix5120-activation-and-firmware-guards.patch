@@ -1,0 +1,44 @@
+diff --git c/libfprint/drivers/goodixtls/goodix511.c w/libfprint/drivers/goodixtls/goodix511.c
+index f120b4a..1bb0246 100644
+--- c/libfprint/drivers/goodixtls/goodix511.c
++++ w/libfprint/drivers/goodixtls/goodix511.c
+@@ -150,7 +150,10 @@ activate_run_state(FpiSsm *ssm, FpDevice *dev)
+       break;
+ 
+     case ACTIVATE_ENABLE_CHIP:
+-      goodix_send_enable_chip(dev, TRUE, goodixtls5xx_check_none, ssm);
++      if (g_usb_device_get_pid (fpi_device_get_usb_device (dev)) == 0x5120)
++        fpi_ssm_next_state (ssm);
++      else
++        goodix_send_enable_chip(dev, TRUE, goodixtls5xx_check_none, ssm);
+       break;
+ 
+     case ACTIVATE_NOP:
+diff --git c/libfprint/drivers/goodixtls/goodix5xx.c w/libfprint/drivers/goodixtls/goodix5xx.c
+index 7b04d05..2d8f62b 100644
+--- c/libfprint/drivers/goodixtls/goodix5xx.c
++++ w/libfprint/drivers/goodixtls/goodix5xx.c
+@@ -169,11 +169,18 @@ goodixtls5xx_check_firmware_version(FpDevice *dev, gchar *firmware, gpointer use
+ 
+   if (strncmp(firmware, expected, prefix_len) != 0)
+     {
+-      g_set_error(&error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA,
+-                  "Incompatible device firmware: \"%s\" (expected prefix \"%.*s\")",
+-                  firmware, (int)prefix_len, expected);
+-      fpi_ssm_mark_failed(user_data, error);
+-      return;
++      if (strncmp(firmware, "GF_ITE_EC_", 10) == 0)
++        {
++          fp_dbg("Accepted ITE EC bridge firmware: \"%s\"", firmware);
++        }
++      else
++        {
++          g_set_error(&error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA,
++                      "Incompatible device firmware: \"%s\" (expected prefix \"%.*s\")",
++                      firmware, (int)prefix_len, expected);
++          fpi_ssm_mark_failed(user_data, error);
++          return;
++        }
+     }
+ 
+   if (strcmp(firmware, expected) != 0)
